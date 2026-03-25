@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Daily Check-In</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Check-In">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%230f0f0d'/%3E%3Ctext x='90' y='115' font-size='80' text-anchor='middle' fill='%23c8a96e' font-family='serif'%3E✓%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0d;
+    --surface: #1a1a16;
+    --surface2: #222219;
+    --border: #2e2e28;
+    --accent: #c8a96e;
+    --accent-dim: #8a7048;
+    --text: #e8e4d8;
+    --text-dim: #7a7668;
+    --text-mid: #a8a494;
+    --green: #6b9e6e;
+    --red: #9e6b6b;
+    --red-dim: #7a4444;
+    --radius: 4px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Subtle grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  header {
+    width: 100%;
+    max-width: 680px;
+    padding: 48px 24px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .date-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 400;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .main {
+    width: 100%;
+    max-width: 680px;
+    padding: 32px 24px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* API key setup */
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .setup-card label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .setup-card p {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  input[type="password"], input[type="text"], input[type="number"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    padding: 10px 14px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus { border-color: var(--accent-dim); }
+
+  .btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    padding: 10px 20px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: opacity 0.15s;
+    align-self: flex-start;
+  }
+
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover { border-color: var(--text-dim); opacity: 1; color: var(--text); }
+
+  /* Tab nav */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .tab {
+    flex: 1;
+    background: var(--surface);
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 10px;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    border-right: 1px solid var(--border);
+  }
+
+  .tab:last-child { border-right: none; }
+  .tab.active { background: var(--surface2); color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text-mid); }
+
+  /* Panels */
+  .panel { display: none; flex-direction: column; gap: 16px; }
+  .panel.active { display: flex; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  /* Weight input */
+  .weight-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .weight-row input {
+    width: 100px;
+  }
+
+  .weight-unit {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  /* Rule checklist */
+  .rules-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rule-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.15s;
+    user-select: none;
+  }
+
+  .rule-item:hover { border-color: var(--accent-dim); }
+
+  .rule-item.checked {
+    border-color: var(--green);
+    background: rgba(107, 158, 110, 0.06);
+  }
+
+  .rule-item.skipped {
+    border-color: var(--red-dim);
+    background: rgba(158, 107, 107, 0.06);
+  }
+
+  .rule-check {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+
+  .rule-item.checked .rule-check {
+    background: var(--green);
+    border-color: var(--green);
+    color: white;
+  }
+
+  .rule-item.skipped .rule-check {
+    background: var(--red);
+    border-color: var(--red);
+    color: white;
+  }
+
+  .rule-item.na .rule-check {
+    background: var(--text-dim);
+    border-color: var(--text-dim);
+    color: white;
+  }
+
+  .rule-text {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .rule-subtext {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    font-style: italic;
+  }
+
+  .rule-controls {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .rule-btn {
+    font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+
+  .rule-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .rule-btn.active-yes { border-color: var(--green); color: var(--green); background: rgba(107,158,110,0.1); }
+  .rule-btn.active-no { border-color: var(--red); color: var(--red); background: rgba(158,107,107,0.1); }
+  .rule-btn.active-na { border-color: var(--text-dim); color: var(--text-mid); }
+
+  /* Notes */
+  textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 300;
+    line-height: 1.5;
+    padding: 10px 14px;
+    resize: vertical;
+    width: 100%;
+    min-height: 80px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  textarea:focus { border-color: var(--accent-dim); }
+
+  /* AI feedback */
+  .feedback-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-mid);
+    white-space: pre-wrap;
+    min-height: 60px;
+  }
+
+  .feedback-box.loading {
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  /* Dashboard */
+  .stat-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .stat {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px;
+    color: var(--text);
+  }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* Chart */
+  .chart-wrap {
+    position: relative;
+    height: 160px;
+    width: 100%;
+  }
+
+  canvas { width: 100% !important; }
+
+  /* History list */
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .history-item:last-child { border-bottom: none; }
+
+  .history-date {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .history-weight {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+  }
+
+  .history-score {
+    display: flex;
+    gap: 3px;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  .dot-yes { background: var(--green); }
+  .dot-no { background: var(--red); }
+  .dot-na { background: var(--text-dim); }
+
+  /* Rule adherence bar */
+  .rule-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rule-bar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+  }
+
+  .rule-bar-label {
+    width: 100px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
+
+  .rule-bar-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .rule-bar-fill {
+    height: 100%;
+    background: var(--green);
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+
+  .rule-bar-pct {
+    width: 32px;
+    text-align: right;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  /* Misc */
+  .row { display: flex; gap: 10px; align-items: center; }
+  .spacer { flex: 1; }
+
+  .tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 2px;
+    background: var(--surface2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    text-transform: uppercase;
+  }
+
+  .tag.good { background: rgba(107,158,110,0.12); color: var(--green); border-color: rgba(107,158,110,0.3); }
+  .tag.warn { background: rgba(200,169,110,0.12); color: var(--accent); border-color: rgba(200,169,110,0.3); }
+
+  .empty-state {
+    text-align: center;
+    padding: 32px;
+    color: var(--text-dim);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    width: 100%;
+  }
+
+  /* Animations */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card, .setup-card { animation: fadeIn 0.25s ease both; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="date-label" id="dateLabel">—</div>
+  <h1>Daily Check-In</h1>
+  <div class="subtitle">Track your habits. Trust the trend.</div>
+</header>
+
+<div class="main">
+
+  <!-- API Key setup -->
+  <div class="setup-card" id="setupCard">
+    <label>Anthropic API Key</label>
+    <p>Your key is stored only in your browser's localStorage. It is never sent anywhere except directly to Anthropic's API.</p>
+    <input type="password" id="apiKeyInput" placeholder="sk-ant-..." />
+    <button class="btn" onclick="saveApiKey()">Save Key</button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs" id="mainTabs" style="display:none">
+    <button class="tab active" onclick="showTab('morning')">☀ Morning</button>
+    <button class="tab" onclick="showTab('evening')">◑ Evening</button>
+    <button class="tab" onclick="showTab('dashboard')">◻ Dashboard</button>
+  </div>
+
+  <!-- MORNING PANEL -->
+  <div class="panel active" id="panel-morning">
+    <div class="card">
+      <div class="card-title">Morning Weigh-In</div>
+      <p style="font-size:13px;color:var(--text-dim);line-height:1.5">Weigh yourself first thing — before eating, after using the bathroom. Same conditions every day.</p>
+      <div class="weight-row">
+        <input type="number" id="weightInput" placeholder="242.0" step="0.1" min="150" max="400" />
+        <span class="weight-unit">lbs</span>
+      </div>
+      <button class="btn" onclick="saveMorning()">Log Weight</button>
+    </div>
+    <div class="card" id="morningFeedbackCard" style="display:none">
+      <div class="card-title">Morning Note</div>
+      <div class="feedback-box" id="morningFeedback"></div>
+    </div>
+  </div>
+
+  <!-- EVENING PANEL -->
+  <div class="panel" id="panel-evening">
+    <div class="card">
+      <div class="card-title">Today's Rules</div>
+      <p style="font-size:13px;color:var(--text-dim);line-height:1.5">Mark each rule yes / no / N/A. Click a rule to expand its controls.</p>
+      <div class="rules-list" id="rulesList"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Notes (optional)</div>
+      <textarea id="eveningNotes" placeholder="Anything worth noting about today — cravings, a hard day, an exception you made..."></textarea>
+    </div>
+    <div class="card">
+      <div class="card-title">Exercise Today</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="rule-btn" id="ex-none" onclick="setExercise('none')">None</button>
+        <button class="rule-btn" id="ex-row" onclick="setExercise('row')">Rowed 20 min</button>
+        <button class="rule-btn" id="ex-walk" onclick="setExercise('walk')">Walked 45 min</button>
+        <button class="rule-btn" id="ex-both" onclick="setExercise('both')">Both</button>
+      </div>
+    </div>
+    <button class="btn" onclick="saveEvening()">Get Feedback</button>
+    <div class="card" id="eveningFeedbackCard" style="display:none">
+      <div class="card-title">Evening Feedback</div>
+      <div class="feedback-box" id="eveningFeedback"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD PANEL -->
+  <div class="panel" id="panel-dashboard">
+    <div class="card" id="dashStats">
+      <div class="card-title">Overview</div>
+      <div class="empty-state" id="dashEmpty">No data yet. Start logging to see your progress.</div>
+      <div id="dashContent" style="display:none;display:flex;flex-direction:column;gap:16px">
+        <div class="stat-row">
+          <div class="stat">
+            <div class="stat-label">Current Weight</div>
+            <div class="stat-value" id="statCurrent">—</div>
+            <div class="stat-sub">lbs</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">7-day change</div>
+            <div class="stat-value" id="statChange">—</div>
+            <div class="stat-sub">lbs</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Days logged</div>
+            <div class="stat-value" id="statDays">—</div>
+            <div class="stat-sub">total</div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="chart-wrap">
+          <canvas id="weightChart"></canvas>
+        </div>
+        <div class="divider"></div>
+        <div class="card-title">Rule Adherence (last 14 days)</div>
+        <div class="rule-bar-wrap" id="adherenceBars"></div>
+        <div class="divider"></div>
+        <div class="card-title">Weekly Insight</div>
+        <button class="btn btn-ghost" onclick="getWeeklyInsight()" style="align-self:flex-start">Generate Insight</button>
+        <div class="feedback-box" id="weeklyFeedback" style="display:none"></div>
+        <div class="divider"></div>
+        <div class="card-title">History</div>
+        <div id="historyList"></div>
+        <div class="divider"></div>
+        <div class="card-title">Backup & Restore</div>
+        <p style="font-size:13px;color:var(--text-dim);line-height:1.5">Export your data as a JSON file to back it up or move it to another device. Import to restore.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" onclick="exportData()">Export JSON</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()">Import JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+        </div>
+        <div id="importMsg" style="display:none;font-size:12px;font-family:'IBM Plex Mono',monospace;color:var(--green)"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+
+// ── Data model ──────────────────────────────────────────────────────────────
+
+const RULES = [
+  { id: 'breakfast', label: 'Good Breakfast', sub: 'Contains protein — eggs, toast, etc.' },
+  { id: 'lunch',     label: 'Good Lunch', sub: 'Salad+protein, PBJ+yogurt+apple, or pizza (≤1×/wk)' },
+  { id: 'alc_dessert', label: 'Beer/Wine OR Dessert', sub: 'Not both. For dessert, decide in advance.' },
+  { id: 'tea',       label: 'Three Teas', sub: 'With milk & reduced sugar (working toward less)' },
+  { id: 'evening_snack', label: 'Evening Snack Rule', sub: 'If hungry: apple, cottage cheese, rice cake+PB, nuts, or egg. Nothing after tea.' },
+  { id: 'no_snacking', label: 'No Between-Meal Snacking', sub: 'Breakfast → lunch → dinner only' },
+  { id: 'exercise',  label: 'Exercise (3+ days/wk)', sub: 'Rower 20 min OR walk 45 min', weeklyTarget: true },
+];
+
+const EXERCISE_GOAL_DAYS = 3;
+const WEIGHT_TARGET = 220;
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getData() {
+  try { return JSON.parse(localStorage.getItem('checkin_data') || '{}'); } catch { return {}; }
+}
+
+function setData(d) { localStorage.setItem('checkin_data', JSON.stringify(d)); }
+
+function getDay(dateKey) {
+  const d = getData();
+  return d[dateKey] || { weight: null, rules: {}, exercise: null, notes: '', morningDone: false, eveningDone: false };
+}
+
+function saveDay(dateKey, obj) {
+  const d = getData();
+  d[dateKey] = obj;
+  setData(d);
+}
+
+// ── API key ──────────────────────────────────────────────────────────────────
+
+function getApiKey() { return localStorage.getItem('anthropic_api_key') || ''; }
+
+function saveApiKey() {
+  const v = document.getElementById('apiKeyInput').value.trim();
+  if (!v.startsWith('sk-ant-')) { alert('That doesn\'t look like an Anthropic API key (should start with sk-ant-).'); return; }
+  localStorage.setItem('anthropic_api_key', v);
+  document.getElementById('setupCard').style.display = 'none';
+  document.getElementById('mainTabs').style.display = 'flex';
+  renderAll();
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+
+let exerciseToday = 'none';
+let ruleStates = {}; // { ruleId: 'yes' | 'no' | 'na' }
+
+function init() {
+  // Date label
+  const now = new Date();
+  document.getElementById('dateLabel').textContent = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+  if (getApiKey()) {
+    document.getElementById('setupCard').style.display = 'none';
+    document.getElementById('mainTabs').style.display = 'flex';
+  } else {
+    document.getElementById('mainTabs').style.display = 'none';
+  }
+
+  buildRulesList();
+  loadTodayState();
+  renderAll();
+}
+
+function buildRulesList() {
+  const container = document.getElementById('rulesList');
+  container.innerHTML = '';
+  RULES.forEach(r => {
+    ruleStates[r.id] = 'na';
+    const div = document.createElement('div');
+    div.className = 'rule-item';
+    div.id = 'rule-' + r.id;
+    div.innerHTML = `
+      <div class="rule-check" id="check-${r.id}">–</div>
+      <div style="flex:1">
+        <div class="rule-text">${r.label}</div>
+        <div class="rule-subtext">${r.sub}</div>
+        <div class="rule-controls" id="ctrl-${r.id}" style="display:none">
+          <button class="rule-btn" onclick="setRule('${r.id}','yes')">✓ Yes</button>
+          <button class="rule-btn" onclick="setRule('${r.id}','no')">✗ No</button>
+          <button class="rule-btn" onclick="setRule('${r.id}','na')">N/A</button>
+        </div>
+      </div>
+    `;
+    div.querySelector('.rule-check').addEventListener('click', () => toggleRuleControls(r.id));
+    div.querySelector('.rule-text').addEventListener('click', () => toggleRuleControls(r.id));
+    container.appendChild(div);
+  });
+}
+
+function toggleRuleControls(id) {
+  const ctrl = document.getElementById('ctrl-' + id);
+  ctrl.style.display = ctrl.style.display === 'none' ? 'flex' : 'none';
+}
+
+function setRule(id, val) {
+  ruleStates[id] = val;
+  const item = document.getElementById('rule-' + id);
+  const check = document.getElementById('check-' + id);
+  item.className = 'rule-item ' + (val === 'yes' ? 'checked' : val === 'no' ? 'skipped' : 'na');
+  check.textContent = val === 'yes' ? '✓' : val === 'no' ? '✗' : '–';
+  // Update button highlight
+  const ctrl = document.getElementById('ctrl-' + id);
+  ctrl.querySelectorAll('.rule-btn').forEach(b => {
+    b.classList.remove('active-yes', 'active-no', 'active-na');
+    if ((b.textContent.includes('Yes') && val === 'yes') ||
+        (b.textContent.includes('No') && val === 'no') ||
+        (b.textContent.includes('N/A') && val === 'na')) {
+      b.classList.add('active-' + val);
+    }
+  });
+}
+
+function setExercise(val) {
+  exerciseToday = val;
+  ['none','row','walk','both'].forEach(v => {
+    document.getElementById('ex-' + v).className = 'rule-btn' + (v === val ? ' active-yes' : '');
+  });
+}
+
+function loadTodayState() {
+  const day = getDay(todayKey());
+  if (day.weight) document.getElementById('weightInput').value = day.weight;
+  if (day.exercise) setExercise(day.exercise);
+  if (day.notes) document.getElementById('eveningNotes').value = day.notes;
+  if (day.rules) {
+    Object.entries(day.rules).forEach(([id, val]) => setRule(id, val));
+  }
+}
+
+// ── Tab navigation ───────────────────────────────────────────────────────────
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['morning','evening','dashboard'][i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+}
+
+// ── Morning save ─────────────────────────────────────────────────────────────
+
+async function saveMorning() {
+  const w = parseFloat(document.getElementById('weightInput').value);
+  if (!w || w < 100 || w > 500) { alert('Please enter a valid weight.'); return; }
+
+  const day = getDay(todayKey());
+  day.weight = w;
+  day.morningDone = true;
+  saveDay(todayKey(), day);
+
+  // Generate brief morning note from AI
+  const data = getData();
+  const entries = Object.entries(data).sort(([a],[b]) => a > b ? -1 : 1).slice(0, 14);
+  const history = entries.map(([k, v]) => `${k}: ${v.weight ? v.weight + ' lbs' : 'no weight'}`).join('\n');
+
+  const card = document.getElementById('morningFeedbackCard');
+  const box = document.getElementById('morningFeedback');
+  card.style.display = 'flex';
+  box.className = 'feedback-box loading';
+  box.textContent = 'Thinking...';
+
+  const prompt = `You are a warm, direct, no-nonsense health coach. The user is tracking their weight and daily habits.
+
+Target: get from ~240–245 lbs down to ~220 lbs (they are 6'5").
+
+Recent weight log:
+${history}
+
+Today they weighed in at ${w} lbs.
+
+Give a brief (2–3 sentence) morning note. Be honest and specific about what the number means in context of the trend. If there's a worrying trend, say so kindly. If it's positive, acknowledge it. Don't be generic. Don't mention the rules. End with one practical nudge for the day.`;
+
+  try {
+    const reply = await callClaude(prompt);
+    box.className = 'feedback-box';
+    box.textContent = reply;
+  } catch (e) {
+    box.className = 'feedback-box';
+    box.textContent = 'Could not get feedback. Check your API key and try again.';
+  }
+}
+
+// ── Evening save ─────────────────────────────────────────────────────────────
+
+async function saveEvening() {
+  const day = getDay(todayKey());
+  day.rules = { ...ruleStates };
+  day.exercise = exerciseToday;
+  day.notes = document.getElementById('eveningNotes').value;
+  day.eveningDone = true;
+  saveDay(todayKey(), day);
+
+  const card = document.getElementById('eveningFeedbackCard');
+  const box = document.getElementById('eveningFeedback');
+  card.style.display = 'flex';
+  box.className = 'feedback-box loading';
+  box.textContent = 'Thinking...';
+
+  // Build context
+  const allData = getData();
+  const entries = Object.entries(allData).sort(([a],[b]) => a > b ? 1 : -1);
+
+  // Last 14 days history summary
+  const recent = entries.slice(-14).map(([k, v]) => {
+    const score = v.rules ? Object.values(v.rules).filter(x => x === 'yes').length : '?';
+    const total = v.rules ? Object.values(v.rules).filter(x => x !== 'na').length : '?';
+    return `${k}: weight=${v.weight||'?'} lbs, rules ${score}/${total}, exercise=${v.exercise||'?'}`;
+  }).join('\n');
+
+  // Today's detail
+  const ruleDetail = RULES.map(r => `  ${r.label}: ${ruleStates[r.id] || 'na'}`).join('\n');
+
+  const prompt = `You are a warm, direct, no-nonsense health coach helping someone lose weight gradually.
+
+The user's rules:
+1. Good breakfast (protein: eggs, toast, etc.)
+2. Good lunch (salad+protein, PBJ+yogurt+apple, or pizza max 1×/wk)
+3. Beer/wine OR dessert — not both. Dessert chosen in advance.
+4. Three cups of tea/day with milk and reduced sugar.
+5. Evening snack rule: apple, cottage cheese, rice cake+PB, nuts, or hard-boiled egg only. Nothing after evening tea.
+6. No snacking between meals.
+7. Exercise: rower 20 min OR walk 45 min, at least 3 days/wk (5 with walking).
+
+Goal: ~240–245 lbs → ~220 lbs (user is 6'5").
+
+Recent history (last 14 days):
+${recent}
+
+Today's check-in:
+${ruleDetail}
+Exercise: ${exerciseToday}
+Notes: ${day.notes || '(none)'}
+
+Give feedback in 3–5 sentences. Be specific and honest. Acknowledge what went well. Flag anything that needs attention without lecturing. If there's a pattern in the history worth noting (e.g. exercise often skipped, or alcohol rule often broken), mention it briefly. End with one focused thing to do differently tomorrow.`;
+
+  try {
+    const reply = await callClaude(prompt);
+    box.className = 'feedback-box';
+    box.textContent = reply;
+  } catch (e) {
+    box.className = 'feedback-box';
+    box.textContent = 'Could not get feedback. Check your API key and try again.';
+  }
+}
+
+// ── Weekly insight ────────────────────────────────────────────────────────────
+
+async function getWeeklyInsight() {
+  const box = document.getElementById('weeklyFeedback');
+  box.style.display = 'block';
+  box.className = 'feedback-box loading';
+  box.textContent = 'Analysing your data...';
+
+  const allData = getData();
+  const entries = Object.entries(allData).sort(([a],[b]) => a > b ? 1 : -1);
+
+  if (entries.length < 3) {
+    box.className = 'feedback-box';
+    box.textContent = 'Not enough data yet — check back after a few more days.';
+    return;
+  }
+
+  const full = entries.map(([k, v]) => {
+    const rules = v.rules ? RULES.map(r => `${r.id}:${v.rules[r.id]||'na'}`).join(' ') : '?';
+    return `${k}: weight=${v.weight||'?'} rules=[${rules}] ex=${v.exercise||'?'}`;
+  }).join('\n');
+
+  const prompt = `You are a data-savvy health coach. Analyse this person's weight and habit data and give a sharp weekly insight.
+
+Goal: ~240–245 lbs → ~220 lbs (6'5" adult).
+Rules tracked: breakfast, lunch, alcohol/dessert rule, tea, evening snack, no between-meal snacking, exercise.
+
+Full log:
+${full}
+
+Give a structured insight in 4–6 sentences covering:
+- Weight trend (is it moving in the right direction? rate?)
+- Which rules are being followed consistently and which are slipping
+- Any pattern worth flagging (e.g. certain days of week, correlations between rule breaks and weight bumps)
+- One specific, concrete recommendation
+
+Be data-driven, specific, and direct. No fluff.`;
+
+  try {
+    const reply = await callClaude(prompt);
+    box.className = 'feedback-box';
+    box.textContent = reply;
+  } catch (e) {
+    box.className = 'feedback-box';
+    box.textContent = 'Error. Check your API key.';
+  }
+}
+
+// ── Claude API call ───────────────────────────────────────────────────────────
+
+async function callClaude(prompt) {
+  const key = getApiKey();
+  if (!key) throw new Error('No API key');
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 400,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'API error');
+  }
+
+  const data = await resp.json();
+  return data.content[0].text;
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+
+let chartInstance = null;
+
+function renderAll() {
+  if (document.getElementById('panel-dashboard').classList.contains('active')) {
+    renderDashboard();
+  }
+}
+
+function renderDashboard() {
+  const allData = getData();
+  const entries = Object.entries(allData)
+    .filter(([, v]) => v.weight)
+    .sort(([a],[b]) => a > b ? 1 : -1);
+
+  const empty = document.getElementById('dashEmpty');
+  const content = document.getElementById('dashContent');
+
+  if (entries.length === 0) {
+    empty.style.display = 'block';
+    content.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  content.style.display = 'flex';
+
+  // Stats
+  const latest = entries[entries.length - 1][1].weight;
+  document.getElementById('statCurrent').textContent = latest;
+  document.getElementById('statDays').textContent = entries.length;
+
+  if (entries.length >= 7) {
+    const older = entries[entries.length - 7][1].weight;
+    const diff = (latest - older).toFixed(1);
+    const el = document.getElementById('statChange');
+    el.textContent = (diff > 0 ? '+' : '') + diff;
+    el.style.color = diff <= 0 ? 'var(--green)' : 'var(--red)';
+  } else {
+    document.getElementById('statChange').textContent = '—';
+  }
+
+  // Chart
+  const labels = entries.map(([k]) => k.slice(5)); // MM-DD
+  const weights = entries.map(([, v]) => v.weight);
+
+  if (chartInstance) chartInstance.destroy();
+
+  const ctx = document.getElementById('weightChart').getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: weights,
+        borderColor: '#c8a96e',
+        backgroundColor: 'rgba(200,169,110,0.08)',
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: '#c8a96e',
+        fill: true,
+        tension: 0.3,
+      }, {
+        data: labels.map(() => WEIGHT_TARGET),
+        borderColor: 'rgba(107,158,110,0.4)',
+        borderDash: [4, 4],
+        borderWidth: 1,
+        pointRadius: 0,
+        fill: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1a1a16',
+        borderColor: '#2e2e28',
+        borderWidth: 1,
+        titleColor: '#c8a96e',
+        bodyColor: '#e8e4d8',
+        callbacks: { label: ctx => ctx.parsed.y + ' lbs' }
+      }},
+      scales: {
+        x: { ticks: { color: '#7a7668', font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#1e1e1a' } },
+        y: { ticks: { color: '#7a7668', font: { family: 'IBM Plex Mono', size: 10 }, callback: v => v + ' lb' }, grid: { color: '#1e1e1a' } }
+      }
+    }
+  });
+
+  // Adherence bars
+  const recent14 = Object.entries(allData)
+    .sort(([a],[b]) => a > b ? -1 : 1)
+    .slice(0, 14)
+    .map(([, v]) => v);
+
+  const bars = document.getElementById('adherenceBars');
+  bars.innerHTML = '';
+  RULES.forEach(r => {
+    const relevant = recent14.filter(d => d.rules && d.rules[r.id] !== 'na' && d.rules[r.id] !== undefined);
+    const yes = relevant.filter(d => d.rules[r.id] === 'yes').length;
+    const pct = relevant.length ? Math.round(yes / relevant.length * 100) : null;
+    const div = document.createElement('div');
+    div.className = 'rule-bar-item';
+    div.innerHTML = `
+      <div class="rule-bar-label" title="${r.label}">${r.label}</div>
+      <div class="rule-bar-track"><div class="rule-bar-fill" style="width:${pct ?? 0}%;background:${(pct??0) >= 80 ? 'var(--green)' : (pct??0) >= 50 ? 'var(--accent)' : 'var(--red)'}"></div></div>
+      <div class="rule-bar-pct">${pct !== null ? pct + '%' : '—'}</div>
+    `;
+    bars.appendChild(div);
+  });
+
+  // History list
+  const hist = document.getElementById('historyList');
+  hist.innerHTML = '';
+  [...entries].reverse().slice(0, 30).forEach(([k, v]) => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    const dots = RULES.map(r => {
+      const s = v.rules && v.rules[r.id];
+      return `<div class="dot ${s === 'yes' ? 'dot-yes' : s === 'no' ? 'dot-no' : 'dot-na'}" title="${r.label}: ${s||'na'}"></div>`;
+    }).join('');
+    div.innerHTML = `
+      <div class="history-date">${k}</div>
+      <div class="history-score">${dots}</div>
+      <div class="history-weight">${v.weight ? v.weight + ' lbs' : '—'}</div>
+    `;
+    hist.appendChild(div);
+  });
+}
+
+// ── Export / Import ───────────────────────────────────────────────────────────
+
+function exportData() {
+  const data = getData();
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `checkin-backup-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      // Merge with existing data (imported data wins on conflicts)
+      const existing = getData();
+      const merged = { ...existing, ...parsed };
+      setData(merged);
+      const msg = document.getElementById('importMsg');
+      msg.style.display = 'block';
+      msg.textContent = `✓ Imported ${Object.keys(parsed).length} days. ${Object.keys(merged).length} total days now stored.`;
+      renderDashboard();
+    } catch {
+      alert('Could not read that file — make sure it\'s a valid backup JSON.');
+    }
+    // Reset file input so same file can be re-imported if needed
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+init();
+</script>
+</body>
+</html>
