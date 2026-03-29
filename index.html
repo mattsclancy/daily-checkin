@@ -487,6 +487,19 @@
     transition: width 0.4s ease;
   }
 
+  .rule-weekly-status {
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    margin-top: 4px;
+  }
+
+  .rule-question {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    margin-bottom: 4px;
+  }
+
   .rule-bar-pct {
     width: 32px;
     text-align: right;
@@ -573,10 +586,7 @@
         <span class="weight-unit">lbs</span>
       </div>
       <button class="btn" onclick="saveMorning()">Log Weight</button>
-    </div>
-    <div class="card" id="morningFeedbackCard" style="display:none">
-      <div class="card-title">Morning Note</div>
-      <div class="feedback-box" id="morningFeedback"></div>
+      <div id="morningConfirm" style="display:none;font-size:13px;color:var(--green);font-family:'IBM Plex Mono',monospace"></div>
     </div>
   </div>
 
@@ -584,7 +594,7 @@
   <div class="panel" id="panel-evening">
     <div class="card">
       <div class="card-title">Today's Rules</div>
-      <p style="font-size:13px;color:var(--text-dim);line-height:1.5">Mark each rule yes / no / N/A. Click a rule to expand its controls.</p>
+      <p style="font-size:13px;color:var(--text-dim);line-height:1.5">Did you follow each rule today?</p>
       <div class="rules-list" id="rulesList"></div>
     </div>
     <div class="card">
@@ -671,7 +681,7 @@ const RULES = [
   { id: 'tea',       label: 'Three Teas', sub: 'With milk & reduced sugar (working toward less)' },
   { id: 'evening_snack', label: 'Evening Snack Rule', sub: 'If hungry: apple, cottage cheese, rice cake+PB, nuts, or egg. Nothing after tea.' },
   { id: 'no_snacking', label: 'No Between-Meal Snacking', sub: 'Breakfast → lunch → dinner only' },
-  { id: 'exercise',  label: 'Exercise (3+ days/wk)', sub: 'Rower 20 min OR walk 45 min', weeklyTarget: true },
+  { id: 'exercise',  label: 'Exercise (3+ days/wk)', sub: 'Rower 20 min OR walk 45 min, at least 3 days/week', weeklyGoal: true, weeklyTarget: 3 },
 ];
 
 const EXERCISE_GOAL_DAYS = 3;
@@ -741,44 +751,75 @@ function buildRulesList() {
     const div = document.createElement('div');
     div.className = 'rule-item';
     div.id = 'rule-' + r.id;
+
+    // Weekly rules get a status badge instead of yes/no
+    const isWeekly = r.weeklyGoal;
+    const weeklyStatus = isWeekly ? getWeeklyRuleStatus(r) : null;
+
     div.innerHTML = `
-      <div class="rule-check" id="check-${r.id}">–</div>
       <div style="flex:1">
         <div class="rule-text">${r.label}</div>
         <div class="rule-subtext">${r.sub}</div>
-        <div class="rule-controls" id="ctrl-${r.id}" style="display:none">
-          <button class="rule-btn" onclick="setRule('${r.id}','yes')">✓ Yes</button>
-          <button class="rule-btn" onclick="setRule('${r.id}','no')">✗ No</button>
-          <button class="rule-btn" onclick="setRule('${r.id}','na')">N/A</button>
+        ${isWeekly ? `
+        <div class="rule-weekly-status" id="weekly-status-${r.id}">${weeklyStatus}</div>
+        ` : ''}
+        <div class="rule-question" style="font-size:12px;color:var(--text-dim);margin-top:8px;margin-bottom:4px">Did you follow this rule today?</div>
+        <div class="rule-controls" id="ctrl-${r.id}" style="display:flex">
+          <button class="rule-btn" id="btn-${r.id}-yes" onclick="setRule('${r.id}','yes')">✓ Yes</button>
+          <button class="rule-btn" id="btn-${r.id}-no" onclick="setRule('${r.id}','no')">✗ No</button>
+          ${isWeekly ? '' : `<button class="rule-btn" id="btn-${r.id}-na" onclick="setRule('${r.id}','na')">N/A</button>`}
         </div>
       </div>
     `;
-    div.querySelector('.rule-check').addEventListener('click', () => toggleRuleControls(r.id));
-    div.querySelector('.rule-text').addEventListener('click', () => toggleRuleControls(r.id));
     container.appendChild(div);
   });
 }
 
-function toggleRuleControls(id) {
-  const ctrl = document.getElementById('ctrl-' + id);
-  ctrl.style.display = ctrl.style.display === 'none' ? 'flex' : 'none';
+function getWeeklyRuleStatus(rule) {
+  // Look at the current week (Mon–Sun) and count days where this rule was 'yes'
+  const allData = getData();
+  const today = new Date();
+  const dayOfWeek = today.getDay(); // 0=Sun
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((dayOfWeek + 6) % 7));
+
+  let daysYes = 0;
+  let daysLogged = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    if (d > today) break;
+    const key = d.toISOString().slice(0, 10);
+    const entry = allData[key];
+    if (entry && entry.rules && entry.rules[rule.id] !== undefined && entry.rules[rule.id] !== 'na') {
+      daysLogged++;
+      if (entry.rules[rule.id] === 'yes') daysYes++;
+    }
+  }
+
+  const target = rule.weeklyTarget || 3;
+  const daysLeft = 7 - ((dayOfWeek + 6) % 7) - 1; // days remaining after today
+  const needed = target - daysYes;
+
+  if (daysYes >= target) {
+    return `<span style="color:var(--green)">✓ On track — ${daysYes}/${target} days done this week</span>`;
+  } else if (needed <= daysLeft + 1) {
+    return `<span style="color:var(--accent)">${daysYes}/${target} days so far — need ${needed} more by Sunday</span>`;
+  } else {
+    return `<span style="color:var(--red)">⚠ ${daysYes}/${target} days — falling behind this week</span>`;
+  }
 }
 
 function setRule(id, val) {
   ruleStates[id] = val;
   const item = document.getElementById('rule-' + id);
-  const check = document.getElementById('check-' + id);
   item.className = 'rule-item ' + (val === 'yes' ? 'checked' : val === 'no' ? 'skipped' : 'na');
-  check.textContent = val === 'yes' ? '✓' : val === 'no' ? '✗' : '–';
-  // Update button highlight
-  const ctrl = document.getElementById('ctrl-' + id);
-  ctrl.querySelectorAll('.rule-btn').forEach(b => {
-    b.classList.remove('active-yes', 'active-no', 'active-na');
-    if ((b.textContent.includes('Yes') && val === 'yes') ||
-        (b.textContent.includes('No') && val === 'no') ||
-        (b.textContent.includes('N/A') && val === 'na')) {
-      b.classList.add('active-' + val);
-    }
+  // Update button highlights
+  ['yes','no','na'].forEach(v => {
+    const btn = document.getElementById(`btn-${id}-${v}`);
+    if (!btn) return;
+    btn.classList.remove('active-yes','active-no','active-na');
+    if (v === val) btn.classList.add('active-' + val);
   });
 }
 
@@ -812,7 +853,7 @@ function showTab(name) {
 
 // ── Morning save ─────────────────────────────────────────────────────────────
 
-async function saveMorning() {
+function saveMorning() {
   const w = parseFloat(document.getElementById('weightInput').value);
   if (!w || w < 100 || w > 500) { alert('Please enter a valid weight.'); return; }
 
@@ -821,36 +862,9 @@ async function saveMorning() {
   day.morningDone = true;
   saveDay(todayKey(), day);
 
-  // Generate brief morning note from AI
-  const data = getData();
-  const entries = Object.entries(data).sort(([a],[b]) => a > b ? -1 : 1).slice(0, 14);
-  const history = entries.map(([k, v]) => `${k}: ${v.weight ? v.weight + ' lbs' : 'no weight'}`).join('\n');
-
-  const card = document.getElementById('morningFeedbackCard');
-  const box = document.getElementById('morningFeedback');
-  card.style.display = 'flex';
-  box.className = 'feedback-box loading';
-  box.textContent = 'Thinking...';
-
-  const prompt = `You are a warm, direct, no-nonsense health coach. The user is tracking their weight and daily habits.
-
-Target: get from ~240–245 lbs down to ~220 lbs (they are 6'5").
-
-Recent weight log:
-${history}
-
-Today they weighed in at ${w} lbs.
-
-Give a brief (2–3 sentence) morning note. Be honest and specific about what the number means in context of the trend. If there's a worrying trend, say so kindly. If it's positive, acknowledge it. Don't be generic. Don't mention the rules. End with one practical nudge for the day.`;
-
-  try {
-    const reply = await callClaude(prompt);
-    box.className = 'feedback-box';
-    box.textContent = reply;
-  } catch (e) {
-    box.className = 'feedback-box';
-    box.textContent = 'Could not get feedback. Check your API key and try again.';
-  }
+  const confirm = document.getElementById('morningConfirm');
+  confirm.style.display = 'block';
+  confirm.textContent = `✓ Logged ${w} lbs. See you this evening.`;
 }
 
 // ── Evening save ─────────────────────────────────────────────────────────────
